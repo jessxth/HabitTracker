@@ -1,3 +1,23 @@
-Main Funktionen:
-    - Sammle XP um den dude aufzuleveln
-    - XP werden durch vollendete Tasks verdient
+Ein Habit Tracker im Tamagotchi-Stil, der dich motiviert, deine täglichen Gewohnheiten und Aufgaben zu erledigen. 
+Statt nur To-dos abzuhaken, entwickelst du deinen eigenen Dude weiter und wirst für deine Fortschritte belohnt.
+
+Main Features
+    - XP System: Sammle Erfahrungspunkte (XP), indem du Tasks erfolgreich abschließt.
+    - Level System: Steige mit gesammelten XP im Level auf und entwickle deinen Dude weiter.
+    - Task Management: Erstelle, verwalte und erledige tägliche Tasks und Gewohnheiten.
+    - Gamification: Verwandle alltägliche Aufgaben in kleine Challenges und mache Fortschritte spielerisch sichtbar.
+    - Virtual Pet: Dein Dude ist dein persönlicher Begleiter und spiegelt deinen Fortschritt wider.
+    - Progress Tracking: Behalte deine erledigten Tasks, gesammelten XP und deinen aktuellen Level im Blick.
+    - Motivation & Rewards: Belohne dich selbst für Konsistenz und erreichte Meilensteine.
+
+How It Works
+    - Create Tasks: Lege Aufgaben und Gewohnheiten fest, die du regelmäßig erledigen möchtest.
+    - Complete Tasks: Schließe deine Tasks ab und sammle dafür XP.
+    - Earn XP: Jede abgeschlossene Aufgabe bringt dich deinem nächsten Level näher.
+    - Level Up: Sobald du genügend XP gesammelt hast, steigt dein Dude ein Level auf.
+    - Keep Growing: Bleib dran, erledige deine Gewohnheiten und entwickle deinen Dude kontinuierlich weiter.
+
+Goal
+Das Ziel ist es, Habit Tracking motivierender und unterhaltsamer zu gestalten. 
+Durch die Verbindung von Produktivität, Fortschrittssystemen und virtuellen Haustieren entsteht ein spielerischer Anreiz, 
+langfristig gute Gewohnheiten aufzubauen.
