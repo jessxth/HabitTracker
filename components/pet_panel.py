@@ -8,7 +8,7 @@ def build_pet_panel() -> ft.Control:
     return ft.Container(
         content=ft.Column(
             controls=[
-                ft.Text("Dein Dude", size=20, weight=ft.FontWeight.BOLD),
+                ft.Text("Hier kommt das Tier", size=20, weight=ft.FontWeight.BOLD),
                 ft.Text("Virtuelles Haustier · Level · XP · Stimmung"),
             ],
             spacing=8,

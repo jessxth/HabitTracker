@@ -12,4 +12,4 @@ def create_app(page: ft.Page) -> None:
     page.bgcolor = "#F3F4F8"
     page.padding = 24
     page.scroll = ft.ScrollMode.AUTO
-    page.add(build_dashboard())
+    page.add(build_dashboard(page))
