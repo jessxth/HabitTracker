@@ -9,6 +9,7 @@ class CounterSelector:
     def __init__(self, page: ft.Page, value: int = 1, minimum: int = 1):
         self.page = page
         self.minimum = minimum
+        self.on_change = None
         self._value = max(minimum, value)
         self._editing = False
         self.value_text = ft.TextButton(
@@ -56,6 +57,8 @@ class CounterSelector:
 
     def change(self, amount: int) -> None:
         self.set_value(self._value + amount)
+        if self.on_change:
+            self.on_change()
         self.page.update()
 
     def _start_editing(self, _event) -> None:
@@ -76,6 +79,8 @@ class CounterSelector:
             entered_value = self._value
         self.set_value(entered_value)
         self._editing = False
+        if self.on_change:
+            self.on_change()
         self.value_input.visible = False
         self.value_text.visible = True
         self.page.update()

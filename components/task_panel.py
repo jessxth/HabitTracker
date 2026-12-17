@@ -6,6 +6,7 @@ import time
 import flet as ft
 
 from components.counter_selector import CounterSelector
+from logic.progression import xp_for_task
 from logic.tasks import CompletionType, Task, TaskFrequency, on_task_completed
 
 
@@ -14,8 +15,8 @@ def build_task_panel(page: ft.Page) -> ft.Control:
     tasks: list[Task] = []
     editing_task: Task | None = None
 
-    title_input = ft.TextField(label="Titel", hint_text="Was möchtest du erledigen?", autofocus=True)
-    description_input = ft.TextField(label="Beschreibung", multiline=True, min_lines=2, max_lines=4)
+    title_input = ft.TextField(label="Titel", hint_text="Was möchtest du erledigen?", autofocus=True, expand=True)
+    description_input = ft.TextField(label="Beschreibung", multiline=True, min_lines=2, max_lines=4, expand=True)
     selected_frequency = TaskFrequency.DAILY
     selected_completion_type = CompletionType.CHECKBOX
     frequency_row = ft.Row(spacing=8)
@@ -30,6 +31,15 @@ def build_task_panel(page: ft.Page) -> ft.Control:
     timer_duration_label = ft.Text("Ziel-Dauer (Minuten)", visible=False)
     open_task_list = ft.Column(spacing=8)
     completed_task_list = ft.Column(spacing=8)
+    settings_xp = ft.Text("15 XP", size=18, weight=ft.FontWeight.BOLD, color="#6C63FF")
+
+    def selected_task_xp() -> int:
+        return xp_for_task(Task("", frequency=selected_frequency, interval=interval_selector.value))
+
+    def refresh_settings_xp() -> None:
+        settings_xp.value = f"{selected_task_xp()} XP"
+
+    interval_selector.on_change = refresh_settings_xp
 
     def render_frequency_buttons() -> None:
         frequency_row.controls = [
@@ -71,6 +81,7 @@ def build_task_panel(page: ft.Page) -> ft.Control:
         timer_duration_label.visible = selected_completion_type == CompletionType.TIMER
         interval_selector.control.visible = selected_frequency == TaskFrequency.CUSTOM
         interval_label.visible = selected_frequency == TaskFrequency.CUSTOM
+        refresh_settings_xp()
         if refresh:
             render_frequency_buttons()
             render_completion_buttons()
@@ -140,12 +151,17 @@ def build_task_panel(page: ft.Page) -> ft.Control:
                             on_click=lambda _, item=task: increment_counter(item),
                         )
                     )
-            actions.extend([
-                ft.IconButton(icon=ft.Icons.EDIT_OUTLINED, tooltip="Task bearbeiten",
-                              on_click=lambda _, item=task: open_edit_task_dialog(item)),
-                ft.IconButton(icon=ft.Icons.DELETE_OUTLINE, tooltip="Task entfernen",
-                              on_click=lambda _, item=task: remove_task(item)),
-            ])
+            edit_button = ft.IconButton(
+                icon=ft.Icons.EDIT_OUTLINED,
+                tooltip="Task bearbeiten",
+                on_click=lambda _, item=task: open_edit_task_dialog(item),
+            )
+            delete_button = ft.IconButton(
+                icon=ft.Icons.DELETE_OUTLINE,
+                tooltip="Task entfernen",
+                on_click=lambda _, item=task: remove_task(item),
+            )
+            actions.extend([edit_button, delete_button])
             detail_parts = []
             if task.description:
                 detail_parts.append(ft.Text(task.description, size=13, color="#626778"))
@@ -154,6 +170,7 @@ def build_task_panel(page: ft.Page) -> ft.Control:
                 ft.Text(f"{task.frequency.value} · alle {task.interval} {interval_label} · {task.completion_type.value}",
                         size=12, color="#777B8A")
             )
+            detail_parts.append(ft.Text(f"{xp_for_task(task)} XP", size=13, weight=ft.FontWeight.BOLD, color="#6C63FF"))
             target_list = completed_task_list if task.completed else open_task_list
             target_list.controls.append(
                 ft.Container(
@@ -303,6 +320,7 @@ def build_task_panel(page: ft.Page) -> ft.Control:
                 description_input,
                 ft.Divider(),
                 ft.Text("Settings", weight=ft.FontWeight.BOLD),
+                ft.Row(controls=[settings_xp], alignment=ft.MainAxisAlignment.CENTER),
                 frequency_row,
                 interval_label,
                 interval_selector.control,
