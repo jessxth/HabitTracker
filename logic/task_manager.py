@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import time
 
 from logic.tasks import CompletionType, Task, TaskFrequency
 
@@ -13,8 +14,8 @@ class TaskManager:
         self.file_path = Path(file_path)
         self.tasks: list[Task] = []
 
-    def export_to_json(self) -> None:
-        """Write all tasks to the configured JSON file."""
+    def save(self) -> None:
+        """Save the complete task state to the configured JSON file."""
         self.file_path.parent.mkdir(parents=True, exist_ok=True)
         data = [
             {
@@ -27,14 +28,18 @@ class TaskManager:
                 "counter_value": task.counter_value,
                 "completed": task.completed,
                 "timer_duration_seconds": task.timer_duration_seconds,
-                "timer_remaining_seconds": task.timer_remaining_seconds,
+                "timer_remaining_seconds": (
+                    max(0, task.timer_remaining_seconds - int(time.monotonic() - task.timer_started_at))
+                    if task.timer_started_at is not None
+                    else task.timer_remaining_seconds
+                ),
             }
             for task in self.tasks
         ]
         self.file_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    def import_from_json(self) -> list[Task]:
-        """Load tasks from the configured JSON file and return them."""
+    def load(self) -> list[Task]:
+        """Load the complete task state from the configured JSON file."""
         if not self.file_path.exists():
             self.tasks = []
             return self.tasks

@@ -15,7 +15,7 @@ def build_task_panel(page: ft.Page) -> ft.Control:
     """Build the task panel and its local task list."""
     task_manager = TaskManager()
     try:
-        tasks = task_manager.import_from_json()
+        tasks = task_manager.load()
     except (OSError, ValueError, KeyError, TypeError) as error:
         tasks = task_manager.tasks
         page.show_dialog(ft.AlertDialog(title=ft.Text("Tasks konnten nicht geladen werden"),
@@ -45,24 +45,12 @@ def build_task_panel(page: ft.Page) -> ft.Control:
         page.show_dialog(ft.AlertDialog(title=ft.Text(message),
                                         actions=[ft.TextButton("OK", on_click=lambda _: page.pop_dialog())]))
 
-    def export_tasks() -> None:
+    def save_state() -> None:
         task_manager.tasks = tasks
         try:
-            task_manager.export_to_json()
+            task_manager.save()
         except OSError as error:
-            show_message(f"Export fehlgeschlagen: {error}")
-            return
-        show_message(f"{len(tasks)} Tasks wurden nach {task_manager.file_path.resolve()} exportiert.")
-
-    def import_tasks() -> None:
-        nonlocal tasks
-        try:
-            tasks = task_manager.import_from_json()
-        except (OSError, ValueError, KeyError, TypeError) as error:
-            show_message(f"Import fehlgeschlagen: {error}")
-            return
-        render_tasks()
-        show_message(f"{len(tasks)} Tasks wurden importiert.")
+            show_message(f"Speichern fehlgeschlagen: {error}")
 
     def selected_task_xp() -> int:
         return xp_for_task(Task("", frequency=selected_frequency, interval=interval_selector.value))
@@ -131,7 +119,7 @@ def build_task_panel(page: ft.Page) -> ft.Control:
         elapsed = int(time.monotonic() - task.timer_started_at)
         return max(0, task.timer_remaining_seconds - elapsed)
 
-    def render_tasks() -> None:
+    def render_tasks(update: bool = True) -> None:
         open_task_list.controls.clear()
         completed_task_list.controls.clear()
 
@@ -218,8 +206,9 @@ def build_task_panel(page: ft.Page) -> ft.Control:
                     border=ft.Border.all(1, "#B8E3C9" if task.completed else "#E7E9F0"),
                 )
             )
-        open_task_list.update()
-        completed_task_list.update()
+        if update:
+            open_task_list.update()
+            completed_task_list.update()
 
     def reset_form() -> None:
         nonlocal selected_frequency, selected_completion_type
@@ -287,6 +276,7 @@ def build_task_panel(page: ft.Page) -> ft.Control:
         if completion_type != CompletionType.TIMER:
             task.timer_remaining_seconds = 0
         task.completed = task.counter_value >= task.counter_max if completion_type == CompletionType.COUNTER else task.completed
+        save_state()
         title_input.error_text = None
         page.pop_dialog()
         render_tasks()
@@ -294,18 +284,21 @@ def build_task_panel(page: ft.Page) -> ft.Control:
     def remove_task(task: Task) -> None:
         if task in tasks:
             tasks.remove(task)
+            save_state()
             render_tasks()
 
     def set_task_completed(task: Task, completed: bool) -> None:
         task.completed = completed
         if completed:
             on_task_completed(task)
+        save_state()
         render_tasks()
 
     def start_timer(task: Task) -> None:
         if task.timer_remaining_seconds <= 0:
             task.timer_remaining_seconds = task.timer_duration_seconds
         task.timer_started_at = time.monotonic()
+        save_state()
         render_tasks()
         page.run_task(refresh_timer, task, task.timer_started_at)
 
@@ -316,17 +309,20 @@ def build_task_panel(page: ft.Page) -> ft.Control:
                 if timer_remaining(task) <= 0:
                     task.timer_remaining_seconds = 0
                     task.timer_started_at = None
+                save_state()
                 render_tasks()
 
     def pause_timer(task: Task) -> None:
         if task.timer_started_at is not None:
             task.timer_remaining_seconds = timer_remaining(task)
             task.timer_started_at = None
+            save_state()
             render_tasks()
 
     def stop_timer(task: Task) -> None:
         task.timer_started_at = None
         task.timer_remaining_seconds = task.timer_duration_seconds
+        save_state()
         render_tasks()
 
     def confirm_timer_completion(task: Task) -> None:
@@ -339,6 +335,7 @@ def build_task_panel(page: ft.Page) -> ft.Control:
             if task.counter_value == task.counter_max:
                 task.completed = True
                 on_task_completed(task)
+            save_state()
             render_tasks()
 
     save_button = ft.Button("Hinzufügen", on_click=lambda _: save_task())
@@ -369,7 +366,7 @@ def build_task_panel(page: ft.Page) -> ft.Control:
         actions_alignment=ft.MainAxisAlignment.END,
     )
 
-    render_tasks()
+    render_tasks(update=False)
 
     return ft.Container(
         content=ft.Column(
@@ -379,13 +376,6 @@ def build_task_panel(page: ft.Page) -> ft.Control:
                     controls=[ft.Button("Neuer Task", icon=ft.Icons.ADD, icon_color="#6C63FF",
                                         on_click=lambda _: open_add_task_dialog())],
                     alignment=ft.MainAxisAlignment.START,
-                ),
-                ft.Row(
-                    controls=[
-                        ft.OutlinedButton("JSON importieren", icon=ft.Icons.UPLOAD_FILE, on_click=lambda _: import_tasks()),
-                        ft.OutlinedButton("JSON exportieren", icon=ft.Icons.DOWNLOAD, on_click=lambda _: export_tasks()),
-                    ],
-                    spacing=8,
                 ),
                 ft.Text("Offene Tasks", size=16, weight=ft.FontWeight.BOLD),
                 open_task_list,
