@@ -7,12 +7,20 @@ import flet as ft
 
 from components.counter_selector import CounterSelector
 from logic.progression import xp_for_task
+from logic.task_manager import TaskManager
 from logic.tasks import CompletionType, Task, TaskFrequency, on_task_completed
 
 
 def build_task_panel(page: ft.Page) -> ft.Control:
     """Build the task panel and its local task list."""
-    tasks: list[Task] = []
+    task_manager = TaskManager()
+    try:
+        tasks = task_manager.import_from_json()
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        tasks = task_manager.tasks
+        page.show_dialog(ft.AlertDialog(title=ft.Text("Tasks konnten nicht geladen werden"),
+                                        content=ft.Text(str(error)),
+                                        actions=[ft.TextButton("OK", on_click=lambda _: page.pop_dialog())]))
     editing_task: Task | None = None
 
     title_input = ft.TextField(label="Titel", hint_text="Was möchtest du erledigen?", autofocus=True, expand=True)
@@ -32,6 +40,29 @@ def build_task_panel(page: ft.Page) -> ft.Control:
     open_task_list = ft.Column(spacing=8)
     completed_task_list = ft.Column(spacing=8)
     settings_xp = ft.Text("15 XP", size=18, weight=ft.FontWeight.BOLD, color="#6C63FF")
+
+    def show_message(message: str) -> None:
+        page.show_dialog(ft.AlertDialog(title=ft.Text(message),
+                                        actions=[ft.TextButton("OK", on_click=lambda _: page.pop_dialog())]))
+
+    def export_tasks() -> None:
+        task_manager.tasks = tasks
+        try:
+            task_manager.export_to_json()
+        except OSError as error:
+            show_message(f"Export fehlgeschlagen: {error}")
+            return
+        show_message(f"{len(tasks)} Tasks wurden nach {task_manager.file_path.resolve()} exportiert.")
+
+    def import_tasks() -> None:
+        nonlocal tasks
+        try:
+            tasks = task_manager.import_from_json()
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            show_message(f"Import fehlgeschlagen: {error}")
+            return
+        render_tasks()
+        show_message(f"{len(tasks)} Tasks wurden importiert.")
 
     def selected_task_xp() -> int:
         return xp_for_task(Task("", frequency=selected_frequency, interval=interval_selector.value))
@@ -338,6 +369,8 @@ def build_task_panel(page: ft.Page) -> ft.Control:
         actions_alignment=ft.MainAxisAlignment.END,
     )
 
+    render_tasks()
+
     return ft.Container(
         content=ft.Column(
             controls=[
@@ -346,6 +379,13 @@ def build_task_panel(page: ft.Page) -> ft.Control:
                     controls=[ft.Button("Neuer Task", icon=ft.Icons.ADD, icon_color="#6C63FF",
                                         on_click=lambda _: open_add_task_dialog())],
                     alignment=ft.MainAxisAlignment.START,
+                ),
+                ft.Row(
+                    controls=[
+                        ft.OutlinedButton("JSON importieren", icon=ft.Icons.UPLOAD_FILE, on_click=lambda _: import_tasks()),
+                        ft.OutlinedButton("JSON exportieren", icon=ft.Icons.DOWNLOAD, on_click=lambda _: export_tasks()),
+                    ],
+                    spacing=8,
                 ),
                 ft.Text("Offene Tasks", size=16, weight=ft.FontWeight.BOLD),
                 open_task_list,
