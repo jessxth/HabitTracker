@@ -5,6 +5,10 @@ XP_PER_TASK = 10
 COINS_PER_TASK = 5
 XP_PER_LEVEL = 100
 
+def xp_for_task(task=None) -> int:
+    """Return the XP reward for completing a task."""
+    return XP_PER_TASK
+
 
 @dataclass
 class PetProgress:

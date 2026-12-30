@@ -7,21 +7,24 @@ from collections.abc import Callable
 import flet as ft
 
 from components.counter_selector import CounterSelector
-from logic.progression import xp_for_task
-from logic.task_manager import TaskManager
-from logic.tasks import CompletionType, Task, TaskFrequency, on_task_completed
+from logic.progression import XP_PER_TASK
+from logic.tasks import CompletionType, Task, TaskFrequency, change_completion
 
 
-def build_task_panel(page: ft.Page) -> ft.Control:
-    """Build the task panel and its local task list."""
-    task_manager = TaskManager()
-    try:
-        tasks = task_manager.load()
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        tasks = task_manager.tasks
-        page.show_dialog(ft.AlertDialog(title=ft.Text("Tasks konnten nicht geladen werden"),
-                                        content=ft.Text(str(error)),
-                                        actions=[ft.TextButton("OK", on_click=lambda _: page.pop_dialog())]))
+def build_task_panel(
+    page: ft.Page,
+    on_completion_changed: Callable[[Task, bool], None] | None = None,
+    *,
+    tasks: list[Task] | None = None,
+    on_state_changed: Callable[[], object] | None = None,
+) -> ft.Control:
+    """Build the task panel using the shared, persistent task list."""
+    if tasks is None:
+        tasks = []
+
+    def persist():
+        if on_state_changed is not None:
+            on_state_changed()
     editing_task: Task | None = None
 
     title_input = ft.TextField(label="Titel", hint_text="Was möchtest du erledigen?", autofocus=True)
@@ -40,26 +43,6 @@ def build_task_panel(page: ft.Page) -> ft.Control:
     timer_duration_label = ft.Text("Ziel-Dauer (Minuten)", visible=False)
     open_task_list = ft.Column(spacing=8)
     completed_task_list = ft.Column(spacing=8)
-    settings_xp = ft.Text("15 XP", size=18, weight=ft.FontWeight.BOLD, color="#6C63FF")
-
-    def show_message(message: str) -> None:
-        page.show_dialog(ft.AlertDialog(title=ft.Text(message),
-                                        actions=[ft.TextButton("OK", on_click=lambda _: page.pop_dialog())]))
-
-    def save_state() -> None:
-        task_manager.tasks = tasks
-        try:
-            task_manager.save()
-        except OSError as error:
-            show_message(f"Speichern fehlgeschlagen: {error}")
-
-    def selected_task_xp() -> int:
-        return xp_for_task(Task("", frequency=selected_frequency, interval=interval_selector.value))
-
-    def refresh_settings_xp() -> None:
-        settings_xp.value = f"{selected_task_xp()} XP"
-
-    interval_selector.on_change = refresh_settings_xp
 
     def render_frequency_buttons() -> None:
         frequency_row.controls = [
@@ -120,7 +103,7 @@ def build_task_panel(page: ft.Page) -> ft.Control:
         elapsed = int(time.monotonic() - task.timer_started_at)
         return max(0, task.timer_remaining_seconds - elapsed)
 
-    def render_tasks(update: bool = True) -> None:
+    def render_tasks(refresh: bool = True) -> None:
         open_task_list.controls.clear()
         completed_task_list.controls.clear()
 
@@ -201,7 +184,7 @@ def build_task_panel(page: ft.Page) -> ft.Control:
                     border=ft.Border.all(1, "#B8E3C9" if task.completed else "#E7E9F0"),
                 )
             )
-        if update:
+        if refresh:
             open_task_list.update()
             completed_task_list.update()
 
@@ -270,8 +253,12 @@ def build_task_panel(page: ft.Page) -> ft.Control:
         task.timer_remaining_seconds = task.timer_duration_seconds
         if completion_type != CompletionType.TIMER:
             task.timer_remaining_seconds = 0
-        task.completed = task.counter_value >= task.counter_max if completion_type == CompletionType.COUNTER else task.completed
-        save_state()
+        # A changed counter target can also complete/uncomplete an existing task.
+        completed = (
+            task.counter_value >= task.counter_max
+            if completion_type == CompletionType.COUNTER
+            else task.completed
+        )
         title_input.error_text = None
         set_task_completed(task, completed)
         page.pop_dialog()
@@ -281,21 +268,25 @@ def build_task_panel(page: ft.Page) -> ft.Control:
             # Stop timers associated with deleted tasks.
             task.timer_started_at = None
             tasks.remove(task)
-            save_state()
+            persist()
             render_tasks()
 
     def set_task_completed(task: Task, completed: bool) -> None:
-        task.completed = completed
-        if completed:
-            on_task_completed(task)
-        save_state()
+        # All three completion types use this single transition.
+        try:
+            if change_completion(task, completed):
+                if on_completion_changed is not None:
+                    on_completion_changed(task, task.completed)
+        finally:
+            # Even a failed UI animation must not lose the modified task.
+            persist()
         render_tasks()
 
     def start_timer(task: Task) -> None:
         if task.timer_remaining_seconds <= 0:
             task.timer_remaining_seconds = task.timer_duration_seconds
         task.timer_started_at = time.monotonic()
-        save_state()
+        persist()
         render_tasks()
         page.run_task(refresh_timer, task, task.timer_started_at)
 
@@ -306,20 +297,20 @@ def build_task_panel(page: ft.Page) -> ft.Control:
                 if timer_remaining(task) <= 0:
                     task.timer_remaining_seconds = 0
                     task.timer_started_at = None
-                save_state()
+                persist()
                 render_tasks()
 
     def pause_timer(task: Task) -> None:
         if task.timer_started_at is not None:
             task.timer_remaining_seconds = timer_remaining(task)
             task.timer_started_at = None
-            save_state()
+            persist()
             render_tasks()
 
     def stop_timer(task: Task) -> None:
         task.timer_started_at = None
         task.timer_remaining_seconds = task.timer_duration_seconds
-        save_state()
+        persist()
         render_tasks()
 
     def confirm_timer_completion(task: Task) -> None:
@@ -330,10 +321,10 @@ def build_task_panel(page: ft.Page) -> ft.Control:
         if task.counter_value < task.counter_max:
             task.counter_value += 1
             if task.counter_value == task.counter_max:
-                task.completed = True
-                on_task_completed(task)
-            save_state()
-            render_tasks()
+                set_task_completed(task, True)
+            else:
+                persist()
+                render_tasks()
 
     save_button = ft.Button("Hinzufügen", on_click=lambda _: save_task())
     task_dialog = ft.AlertDialog(
@@ -345,6 +336,8 @@ def build_task_panel(page: ft.Page) -> ft.Control:
                 description_input,
                 ft.Divider(),
                 ft.Text("Settings", weight=ft.FontWeight.BOLD),
+                ft.Text(f"{XP_PER_TASK} XP", size=18,
+                        weight=ft.FontWeight.BOLD, color="#6C63FF"),
                 frequency_row,
                 interval_label,
                 interval_selector.control,
@@ -362,7 +355,8 @@ def build_task_panel(page: ft.Page) -> ft.Control:
         actions_alignment=ft.MainAxisAlignment.END,
     )
 
-    render_tasks(update=False)
+    # Populate saved tasks before attaching the panel to the page.
+    render_tasks(refresh=False)
 
     return ft.Container(
         content=ft.Column(

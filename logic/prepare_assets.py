@@ -1,7 +1,7 @@
 from PIL import Image
 from pathlib import Path
 
-ASSETS = Path(__file__).parent / "assets"
+ASSETS = Path(__file__).resolve().parents[1] / "assets"
 RAW = ASSETS / "raw"
 PETS = ASSETS / "pets"
 ITEMS = ASSETS / "items"

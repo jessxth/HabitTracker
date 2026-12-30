@@ -1,6 +1,7 @@
 """Manage task collections and persist them as JSON."""
 
 import json
+from uuid import uuid4
 from pathlib import Path
 import time
 
@@ -21,6 +22,7 @@ class TaskManager:
             {
                 "title": task.title,
                 "description": task.description,
+                "task_id": task.task_id,
                 "frequency": task.frequency.value,
                 "interval": task.interval,
                 "completion_type": task.completion_type.value,
@@ -56,6 +58,7 @@ class TaskManager:
                 Task(
                     title=str(item["title"]),
                     description=str(item.get("description", "")),
+                    task_id=str(item.get("task_id") or uuid4().hex),
                     frequency=TaskFrequency(item.get("frequency", TaskFrequency.DAILY.value)),
                     interval=max(1, int(item.get("interval", 1))),
                     completion_type=CompletionType(item.get("completion_type", CompletionType.CHECKBOX.value)),

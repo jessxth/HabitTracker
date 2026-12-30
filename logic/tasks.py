@@ -37,9 +37,10 @@ class Task:
 
 
 def change_completion(task: Task, completed: bool) -> bool:
-    """Change the completion status, returning True only on a real transition."""
     completed = bool(completed)
+
     if task.completed == completed:
         return False
+
     task.completed = completed
     return True
