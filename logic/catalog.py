@@ -61,8 +61,9 @@ def pet_asset(pet_id: str, state: str = "idle") -> str:
     return f"pets/momo_chibi_{pet_id}_{state}.gif"
 
 def pet_geometry(pet_id: str) -> tuple[int, int, int, int]:
-    """Bottom-center the original 64px and 32px frames at the same spot."""
-    size = PETS[pet_id].frame_size
+
+    size = 48 if pet_id.endswith("_bunny") else PETS[pet_id].frame_size
+
     return 125 - size // 2, 177 - size, size, size
 
 def choose_background(available_width: float, room: str) -> tuple[int, str]:
