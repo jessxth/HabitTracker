@@ -41,3 +41,7 @@ Desktop.ini
 *.tmp
 *.bak
 *.swp
+
+# Local MOMO save
+data/momo_save.json
+.flet/

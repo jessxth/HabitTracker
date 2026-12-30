@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from collections.abc import Callable
 
 import flet as ft
 
@@ -23,8 +24,8 @@ def build_task_panel(page: ft.Page) -> ft.Control:
                                         actions=[ft.TextButton("OK", on_click=lambda _: page.pop_dialog())]))
     editing_task: Task | None = None
 
-    title_input = ft.TextField(label="Titel", hint_text="Was möchtest du erledigen?", autofocus=True, expand=True)
-    description_input = ft.TextField(label="Beschreibung", multiline=True, min_lines=2, max_lines=4, expand=True)
+    title_input = ft.TextField(label="Titel", hint_text="Was möchtest du erledigen?", autofocus=True)
+    description_input = ft.TextField(label="Beschreibung", multiline=True, min_lines=2, max_lines=4)
     selected_frequency = TaskFrequency.DAILY
     selected_completion_type = CompletionType.CHECKBOX
     frequency_row = ft.Row(spacing=8)
@@ -100,7 +101,6 @@ def build_task_panel(page: ft.Page) -> ft.Control:
         timer_duration_label.visible = selected_completion_type == CompletionType.TIMER
         interval_selector.control.visible = selected_frequency == TaskFrequency.CUSTOM
         interval_label.visible = selected_frequency == TaskFrequency.CUSTOM
-        refresh_settings_xp()
         if refresh:
             render_frequency_buttons()
             render_completion_buttons()
@@ -108,6 +108,7 @@ def build_task_panel(page: ft.Page) -> ft.Control:
 
     render_frequency_buttons()
     render_completion_buttons()
+    update_setting_visibility()
 
     def format_duration(seconds: int) -> str:
         minutes, seconds = divmod(seconds, 60)
@@ -170,17 +171,12 @@ def build_task_panel(page: ft.Page) -> ft.Control:
                             on_click=lambda _, item=task: increment_counter(item),
                         )
                     )
-            edit_button = ft.IconButton(
-                icon=ft.Icons.EDIT_OUTLINED,
-                tooltip="Task bearbeiten",
-                on_click=lambda _, item=task: open_edit_task_dialog(item),
-            )
-            delete_button = ft.IconButton(
-                icon=ft.Icons.DELETE_OUTLINE,
-                tooltip="Task entfernen",
-                on_click=lambda _, item=task: remove_task(item),
-            )
-            actions.extend([edit_button, delete_button])
+            actions.extend([
+                ft.IconButton(icon=ft.Icons.EDIT_OUTLINED, tooltip="Task bearbeiten",
+                              on_click=lambda _, item=task: open_edit_task_dialog(item)),
+                ft.IconButton(icon=ft.Icons.DELETE_OUTLINE, tooltip="Task entfernen",
+                              on_click=lambda _, item=task: remove_task(item)),
+            ])
             detail_parts = []
             if task.description:
                 detail_parts.append(ft.Text(task.description, size=13, color="#626778"))
@@ -189,7 +185,6 @@ def build_task_panel(page: ft.Page) -> ft.Control:
                 ft.Text(f"{task.frequency.value} · alle {task.interval} {interval_label} · {task.completion_type.value}",
                         size=12, color="#777B8A")
             )
-            detail_parts.append(ft.Text(f"{xp_for_task(task)} XP", size=13, weight=ft.FontWeight.BOLD, color="#6C63FF"))
             target_list = completed_task_list if task.completed else open_task_list
             target_list.controls.append(
                 ft.Container(
@@ -228,7 +223,7 @@ def build_task_panel(page: ft.Page) -> ft.Control:
         editing_task = None
         reset_form()
         task_dialog.title = "Neuen Task erstellen"
-        save_button.text = "Hinzufügen"
+        save_button.content = "Hinzufügen"
         page.show_dialog(task_dialog)
 
     def open_edit_task_dialog(task: Task) -> None:
@@ -245,7 +240,7 @@ def build_task_panel(page: ft.Page) -> ft.Control:
         timer_duration_selector.set_value(max(1, task.timer_duration_seconds // 60))
         update_setting_visibility()
         task_dialog.title = "Task bearbeiten"
-        save_button.text = "Speichern"
+        save_button.content = "Speichern"
         page.show_dialog(task_dialog)
 
     def save_task() -> None:
@@ -278,11 +273,13 @@ def build_task_panel(page: ft.Page) -> ft.Control:
         task.completed = task.counter_value >= task.counter_max if completion_type == CompletionType.COUNTER else task.completed
         save_state()
         title_input.error_text = None
+        set_task_completed(task, completed)
         page.pop_dialog()
-        render_tasks()
 
     def remove_task(task: Task) -> None:
         if task in tasks:
+            # Stop timers associated with deleted tasks.
+            task.timer_started_at = None
             tasks.remove(task)
             save_state()
             render_tasks()
@@ -348,7 +345,6 @@ def build_task_panel(page: ft.Page) -> ft.Control:
                 description_input,
                 ft.Divider(),
                 ft.Text("Settings", weight=ft.FontWeight.BOLD),
-                ft.Row(controls=[settings_xp], alignment=ft.MainAxisAlignment.CENTER),
                 frequency_row,
                 interval_label,
                 interval_selector.control,
