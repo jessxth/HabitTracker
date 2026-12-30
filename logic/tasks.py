@@ -1,6 +1,7 @@
 """Task data model and completion behavior."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from uuid import uuid4
 from enum import Enum
 
 
@@ -32,8 +33,13 @@ class Task:
     timer_duration_seconds: int = 0
     timer_remaining_seconds: int = 0
 
+    task_id: str = field(default_factory=lambda: uuid4().hex)
 
-def on_task_completed(task: Task) -> None:
-    """Placeholder for XP, rewards, and other completion behavior."""
-    # TODO: Add task completion logic here.
-    pass
+
+def change_completion(task: Task, completed: bool) -> bool:
+    """Change the completion status, returning True only on a real transition."""
+    completed = bool(completed)
+    if task.completed == completed:
+        return False
+    task.completed = completed
+    return True
