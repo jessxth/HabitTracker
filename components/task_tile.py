@@ -13,6 +13,7 @@ def build_task_tile(
     task: Task,
     *,
     remaining_seconds: int,
+    timer_display: ft.Text | None,
     on_completed: Callable[[Task, bool], None],
     on_reset: Callable[[Task], None],
     on_counter_changed: Callable[[Task, int], None],
@@ -40,16 +41,20 @@ def build_task_tile(
         )
     elif task.completion_type == CompletionType.CHECKBOX:
         completion_actions.append(
-            ft.Checkbox(
-                value=task.completed,
-                on_change=lambda event: on_completed(task, event.control.value),
+            ft.Button(
+                icon=ft.Icons.CHECK,
+                tooltip="Task abschließen",
+                width=40,
+                height=40,
+                style=ft.ButtonStyle(shape=ft.CircleBorder(), padding=0),
+                on_click=lambda _: on_completed(task, True),
             )
         )
     elif task.completion_type == CompletionType.TIMER:
         minutes, seconds = divmod(remaining_seconds, 60)
         completion_actions.append(
             ft.Container(
-                content=ft.Text(f"{minutes:02d}:{seconds:02d}"),
+                content=timer_display or ft.Text(f"{minutes:02d}:{seconds:02d}"),
                 bgcolor="#E1E1E2",
                 height=36,
                 border_radius=18,
@@ -57,29 +62,62 @@ def build_task_tile(
                 alignment=ft.Alignment(0, 0),
             )
         )
+        completion_actions.append(ft.Container(width=8))
         if task.timer_started_at is None:
+            if remaining_seconds < task.timer_duration_seconds:
+                completion_actions.append(
+                    ft.Button(
+                        icon=ft.Icons.STOP,
+                        tooltip="Stoppen",
+                        width=40,
+                        height=40,
+                        style=ft.ButtonStyle(shape=ft.CircleBorder(), padding=0),
+                        on_click=lambda _: on_stop_timer(task),
+                    )
+                )
             if remaining_seconds > 0:
                 completion_actions.append(
                     ft.Button(
-                        "Fortsetzen" if remaining_seconds < task.timer_duration_seconds else "Timer starten",
                         icon=ft.Icons.PLAY_ARROW,
+                        tooltip="Fortsetzen" if remaining_seconds < task.timer_duration_seconds else "Timer starten",
+                        width=40,
+                        height=40,
+                        style=ft.ButtonStyle(shape=ft.CircleBorder(), padding=0),
                         on_click=lambda _: on_start_timer(task),
                     )
                 )
             else:
                 completion_actions.append(
                     ft.Button(
-                        "Abschließen",
                         icon=ft.Icons.CHECK,
+                        tooltip="Timer abschließen",
+                        width=40,
+                        height=40,
+                        style=ft.ButtonStyle(shape=ft.CircleBorder(), padding=0),
                         on_click=lambda _: on_timer_complete(task),
                     )
                 )
         else:
-            completion_actions.extend(
-                [
-                    ft.Button("Pausieren", icon=ft.Icons.PAUSE, on_click=lambda _: on_pause_timer(task)),
-                    ft.Button("Stoppen", icon=ft.Icons.STOP, on_click=lambda _: on_stop_timer(task)),
-                ]
+            if task.timer_started_at is not None or remaining_seconds < task.timer_duration_seconds:
+                completion_actions.append(
+                    ft.Button(
+                        icon=ft.Icons.STOP,
+                        tooltip="Stoppen",
+                        width=40,
+                        height=40,
+                        style=ft.ButtonStyle(shape=ft.CircleBorder(), padding=0),
+                        on_click=lambda _: on_stop_timer(task),
+                    ),
+                )
+            completion_actions.append(
+                ft.Button(
+                    icon=ft.Icons.PAUSE,
+                    tooltip="Pausieren",
+                    width=40,
+                    height=40,
+                    style=ft.ButtonStyle(shape=ft.CircleBorder(), padding=0),
+                    on_click=lambda _: on_pause_timer(task),
+                )
             )
     elif task.completion_type == CompletionType.COUNTER:
         task_counter = CounterSelector(
@@ -114,7 +152,14 @@ def build_task_tile(
                 tooltip="Task entfernen",
                 width=40,
                 height=40,
-                style=ft.ButtonStyle(shape=ft.CircleBorder(), padding=0),
+                style=ft.ButtonStyle(
+                    shape=ft.CircleBorder(),
+                    padding=0,
+                    bgcolor={
+                        ft.ControlState.HOVERED: "#FCE4E4",
+                        ft.ControlState.PRESSED: "#F5CACA",
+                    },
+                ),
                 on_click=lambda _: on_remove(task),
             ),
         ]

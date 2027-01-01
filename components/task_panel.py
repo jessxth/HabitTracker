@@ -1,4 +1,4 @@
-"""UI for creating, editing, completing, and removing tasks."""
+﻿"""UI for creating, editing, completing, and removing tasks."""
 
 import asyncio
 import time
@@ -18,6 +18,7 @@ def build_task_panel(
     *,
     tasks: list[Task] | None = None,
     on_state_changed: Callable[[], object] | None = None,
+    on_timer_state_changed: Callable[[], object] | None = None,
 ) -> ft.Control:
     """Build the task panel using the shared, persistent task list."""
     if tasks is None:
@@ -26,8 +27,14 @@ def build_task_panel(
     def persist():
         if on_state_changed is not None:
             on_state_changed()
+
+    def persist_timer_state():
+        callback = on_timer_state_changed or on_state_changed
+        if callback is not None:
+            callback()
     open_task_list = ft.Column(spacing=8)
     completed_task_list = ft.Column(spacing=8)
+    timer_displays: dict[str, ft.Text] = {}
 
     def timer_remaining(task: Task) -> int:
         if task.timer_started_at is None:
@@ -42,14 +49,22 @@ def build_task_panel(
     def render_tasks(refresh: bool = True) -> None:
         open_task_list.controls.clear()
         completed_task_list.controls.clear()
+        timer_displays.clear()
 
         for task in tasks:
+            remaining = timer_remaining(task)
+            timer_display = None
+            if task.completion_type == CompletionType.TIMER and not task.completed:
+                minutes, seconds = divmod(remaining, 60)
+                timer_display = ft.Text(f"{minutes:02d}:{seconds:02d}")
+                timer_displays[task.task_id] = timer_display
             target_list = completed_task_list if task.completed else open_task_list
             target_list.controls.append(
                 build_task_tile(
                     page,
                     task,
-                    remaining_seconds=timer_remaining(task),
+                    remaining_seconds=remaining,
+                    timer_display=timer_display,
                     on_completed=set_task_completed,
                     on_reset=reset_task,
                     on_counter_changed=update_task_counter,
@@ -130,11 +145,19 @@ def build_task_panel(
         while task.timer_started_at == started_at and not task.completed:
             await asyncio.sleep(1)
             if task.timer_started_at == started_at and not task.completed:
-                if timer_remaining(task) <= 0:
+                remaining = timer_remaining(task)
+                if remaining <= 0:
                     task.timer_remaining_seconds = 0
                     task.timer_started_at = None
-                persist()
-                render_tasks()
+                    persist_timer_state()
+                    render_tasks()
+                else:
+                    minutes, seconds = divmod(remaining, 60)
+                    timer_display = timer_displays.get(task.task_id)
+                    if timer_display is not None:
+                        timer_display.value = f"{minutes:02d}:{seconds:02d}"
+                        timer_display.update()
+                    persist_timer_state()
 
     def pause_timer(task: Task) -> None:
         if task.timer_started_at is not None:
@@ -153,9 +176,30 @@ def build_task_panel(
         if task.timer_started_at is None and timer_remaining(task) == 0:
             set_task_completed(task, True)
 
+    selected_task_period: str | None = None
+    task_period_row = ft.Row(spacing=8)
+
+    def render_task_period_buttons() -> None:
+        task_period_row.controls = [
+            menu_button(
+                period,
+                on_click=lambda _, value=period: select_task_period(value),
+                bgcolor="#6C63FF" if period == selected_task_period else "#F1F2F7",
+                color="#FFFFFF" if period == selected_task_period else "#343746",
+            )
+            for period in ("Daily", "Weekly", "Custom")
+        ]
+
+    def select_task_period(period: str) -> None:
+        nonlocal selected_task_period
+        selected_task_period = None if selected_task_period == period else period
+        render_task_period_buttons()
+        task_period_row.update()
+
+    render_task_period_buttons()
+
     # Populate saved tasks before attaching the panel to the page.
     render_tasks(refresh=False)
-
     return ft.Container(
         content=ft.Column(
             controls=[
@@ -170,7 +214,19 @@ def build_task_panel(
                     ],
                     alignment=ft.MainAxisAlignment.START,
                 ),
-                ft.Text("Offene Tasks", size=16, weight=ft.FontWeight.BOLD),
+                ft.Row(
+                    controls=[
+                        ft.Text("Offene Tasks", size=16, weight=ft.FontWeight.BOLD),
+                        ft.Container(
+                            content=task_period_row,
+                            padding=8,
+                            bgcolor="#FFFFFF",
+                            border_radius=12,
+                        ),
+                    ],
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
                 open_task_list,
                 ft.Text("Erledigte Tasks", size=16, weight=ft.FontWeight.BOLD),
                 completed_task_list,
@@ -181,3 +237,10 @@ def build_task_panel(
         bgcolor="#FFFFFF",
         border_radius=16,
     )
+
+
+
+
+
+
+
