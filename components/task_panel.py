@@ -35,6 +35,7 @@ def build_task_panel(
     open_task_list = ft.Column(spacing=8)
     completed_task_list = ft.Column(spacing=8)
     timer_displays: dict[str, ft.Text] = {}
+    filter_count = ft.Text("", size=12, color="#6B7280", visible=False)
 
     def timer_remaining(task: Task) -> int:
         if task.timer_started_at is None:
@@ -50,8 +51,16 @@ def build_task_panel(
         open_task_list.controls.clear()
         completed_task_list.controls.clear()
         timer_displays.clear()
+        filter_count.visible = selected_task_period is not None
+        if selected_task_period is not None:
+            visible_count = sum(
+                task.frequency.value == selected_task_period for task in tasks
+            )
+            filter_count.value = f"{visible_count}/{len(tasks)}"
 
         for task in tasks:
+            if selected_task_period is not None and task.frequency.value != selected_task_period:
+                continue
             remaining = timer_remaining(task)
             timer_display = None
             if task.completion_type == CompletionType.TIMER and not task.completed:
@@ -79,6 +88,7 @@ def build_task_panel(
         if refresh:
             open_task_list.update()
             completed_task_list.update()
+            filter_count.update()
 
     def save_task(task: Task | None, values: dict[str, object]) -> None:
         if task is None:
@@ -195,6 +205,7 @@ def build_task_panel(
         selected_task_period = None if selected_task_period == period else period
         render_task_period_buttons()
         task_period_row.update()
+        render_tasks()
 
     render_task_period_buttons()
 
@@ -218,7 +229,11 @@ def build_task_panel(
                     controls=[
                         ft.Text("Offene Tasks", size=16, weight=ft.FontWeight.BOLD),
                         ft.Container(
-                            content=task_period_row,
+                            content=ft.Row(
+                                controls=[filter_count, task_period_row],
+                                spacing=8,
+                                alignment=ft.MainAxisAlignment.END,
+                            ),
                             padding=8,
                             bgcolor="#FFFFFF",
                             border_radius=12,
@@ -237,6 +252,12 @@ def build_task_panel(
         bgcolor="#FFFFFF",
         border_radius=16,
     )
+
+
+
+
+
+
 
 
 
