@@ -5,7 +5,7 @@ from components.task_panel import build_task_panel
 from logic.catalog import GAME_TITLE
 
 
-def build_dashboard(page, state, save, show_home):
+def build_dashboard(page, state, save, show_home, save_state=None):
     progress = state.progress
     active = True
 
@@ -61,7 +61,8 @@ def build_dashboard(page, state, save, show_home):
                 page,
                 on_completion_changed,
                 tasks=state.tasks,
-                on_state_changed=save
+                on_state_changed=save,
+                on_timer_state_changed=save_state or save,
             )
         ],
         spacing=16,

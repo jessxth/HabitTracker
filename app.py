@@ -67,7 +67,7 @@ def create_app(page: ft.Page) -> None:
             state.profile = previous_profile
             page.update()
             return False
-        show(build_dashboard(page, state, save, show_home))
+        show(build_dashboard(page, state, save, show_home, write_state))
         return True
 
     def show_home() -> None:

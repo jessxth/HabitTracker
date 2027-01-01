@@ -6,14 +6,24 @@ import flet as ft
 class CounterSelector:
     """A compact numeric selector that also supports direct text entry."""
 
-    def __init__(self, page: ft.Page, value: int = 1, minimum: int = 1):
+    def __init__(
+        self,
+        page: ft.Page,
+        value: int = 1,
+        minimum: int = 1,
+        *,
+        show_fraction: bool = False,
+        max_value: int | None = None,
+    ):
         self.page = page
         self.minimum = minimum
+        self.show_fraction = show_fraction
+        self.max_value = max_value
         self.on_change = None
         self._value = max(minimum, value)
         self._editing = False
         self.value_text = ft.TextButton(
-            str(self._value),
+            self._display_value(),
             tooltip="Zahl eingeben",
             style=ft.ButtonStyle(
                 bgcolor={
@@ -52,8 +62,13 @@ class CounterSelector:
 
     def set_value(self, value: int) -> None:
         self._value = max(self.minimum, value)
-        self.value_text.content = str(self._value)
+        self.value_text.content = self._display_value()
         self.value_input.value = str(self._value)
+
+    def _display_value(self) -> str:
+        if self.show_fraction and self.max_value is not None:
+            return f"{self._value}/{self.max_value}"
+        return str(self._value)
 
     def change(self, amount: int) -> None:
         self.set_value(self._value + amount)
